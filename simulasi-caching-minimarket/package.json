@@ -1,0 +1,13 @@
+{
+  "name": "simulasi-caching-minimarket-kelompok3",
+  "version": "1.0.0",
+  "description": "Simulasi Strategi Caching Kelompok 3 - Studi Kasus Inventori & Kasir Minimarket",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "redis": "^4.6.10"
+  }
+}

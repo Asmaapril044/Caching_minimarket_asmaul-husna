@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>K3-Mart — Caching Simulation</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    header { background: linear-gradient(135deg, #059669, #10b981); padding: 20px 30px; display: flex; align-items: center; gap: 16px; }
+    header h1 { font-size: 22px; font-weight: 700; }
+    header p { font-size: 13px; color: #d1fae5; margin-top: 4px; }
+    .status-bar { background: #1e293b; padding: 10px 30px; display: flex; gap: 20px; align-items: center; font-size: 13px; border-bottom: 1px solid #334155; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot-green { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .dot-red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .tab { padding: 9px 18px; border-radius: 8px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+    .tab:hover { background: #2d3f58; color: #e2e8f0; }
+    .tab.active { background: #059669; border-color: #059669; color: white; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #34d399; }
+    .card p.desc { font-size: 13px; color: #94a3b8; margin-bottom: 14px; line-height: 1.6; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 700px) { .grid-2 { grid-template-columns: 1fr; } }
+    .input-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    select, input[type="text"], input[type="number"] { background: #0f172a; border: 1px solid #475569; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; flex: 1; min-width: 120px; }
+    button { padding: 9px 18px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: #059669; color: white; }
+    .btn-primary:hover { background: #047857; }
+    .btn-success { background: #2563eb; color: white; }
+    .btn-success:hover { background: #1d4ed8; }
+    .btn-orange { background: #ea580c; color: white; }
+    .btn-orange:hover { background: #c2410c; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-purple { background: #7c3aed; color: white; }
+    .result-box { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 14px; margin-top: 12px; font-size: 13px; line-height: 1.7; max-height: 280px; overflow-y: auto; display: none; }
+    .result-box.show { display: block; }
+    pre { white-space: pre-wrap; word-break: break-all; }
+    .hit { color: #4ade80; } .miss { color: #f87171; } .write { color: #60a5fa; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; margin-left: 8px; }
+    .badge-hit { background: #166534; color: #4ade80; } .badge-miss { background: #7f1d1d; color: #f87171; }
+    .log-entry { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 12px; }
+    .log-time { color: #64748b; min-width: 70px; } .log-type { min-width: 80px; font-weight: 700; }
+    .log-key { color: #34d399; min-width: 100px; } .log-msg { color: #cbd5e1; flex: 1; }
+    .info-box { background: #064e3b; border-left: 4px solid #10b981; border-radius: 6px; padding: 12px 16px; font-size: 13px; color: #a7f3d0; margin-bottom: 14px; line-height: 1.6; }
+    .benchmark-row { display: flex; gap: 10px; padding: 10px; background: #0f172a; border-radius: 8px; margin-bottom: 6px; align-items: center; font-size: 13px; }
+    .speedup { color: #4ade80; font-weight: 700; }
+    .json-key { color: #a7f3d0; } .json-str { color: #4ade80; } .json-num { color: #fbbf24; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🛒 Simulasi Caching Minimarket "K3-Mart"</h1>
+    <p>Kelompok 3 — Implementasi Nyata Caching Pada Sistem Kasir &amp; Inventori</p>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div id="redisStatus"><span class="status-dot dot-red" id="redisDot"></span>Redis Toko: <span id="redisText">Checking...</span></div>
+  <div><span class="status-dot" style="background:#64748b"></span>Database Gudang Utama: In-Memory Connected</div>
+  <div id="logCount" style="margin-left:auto; color:#94a3b8;"></div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('home')">🏠 Ringkasan Toko</div>
+    <div class="tab" onclick="showTab('aside')">🔍 1. Scan Kasir (Cache Aside)</div>
+    <div class="tab" onclick="showTab('writethrough')">📦 2. Restock Barang (Write Through)</div>
+    <div class="tab" onclick="showTab('writeback')">🧾 3. Bayar Struk (Write Back)</div>
+    <div class="tab" onclick="showTab('invalidation')">🏷️ 4. Atur Diskon (Invalidation)</div>
+    <div class="tab" onclick="showTab('benchmark')">⚡ Tes Kecepatan Kasir</div>
+    <div class="tab" onclick="showTab('monitor')">📊 Monitor &amp; Log</div>
+  </div>
+
+  <div class="panel active" id="panel-home">
+    <div class="card">
+      <h3>📚 Studi Kasus Minimarket Kelompok 3</h3>
+      <p class="desc">Aplikasi ini mensimulasikan sistem ERP dan Point of Sale (POS) Minimarket K3-Mart. Di sini kita mempraktikkan bagaimana caching mencegah kasir macet mengantre karena sistem komputer lambat membaca data inventori gudang.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>🔑 Daftar Barcode Produk (Database Gudang)</h3>
+        <div style="font-size:13px; line-height:2;">
+          <code>item_1001</code> — Indomie Goreng Spesial (Rp3.500)<br>
+          <code>item_1002</code> — Minyak Goreng Bimoli 2L (Rp38.000)<br>
+          <code>item_1003</code> — Susu UHT Ultra Milk 1L (Rp18.500)<br>
+          <code>item_1004</code> — Sabun Mandi Lifebuoy (Rp4.500)<br>
+          <code>item_1005</code> — Air Mineral Aqua 600ml (Rp3.000)
+        </div><br>
+        <button class="btn-primary" onclick="loadDatabase()">👁️ Intip Database Pusat Gudang</button>
+        <div class="result-box" id="res-db"></div>
+      </div>
+      <div class="card">
+        <h3>🧠 Penerapan Strategi Kelompok 3</h3>
+        <div style="font-size:13px; line-height:1.9; color:#cbd5e1;">
+          🟢 <strong>Cache Aside</strong>: Kasir melakukan scan barcode produk. Jika data tidak ada di monitor kasir (Redis), sistem mengambil ke database gudang.<br>
+          🔵 <strong>Write Through</strong>: Ketika ada pasokan restock barang baru datang, sistem langsung mengupdate komputer pusat dan cache kasir agar sinkron.<br>
+          🟠 <strong>Write Back</strong>: Struk belanja dicetak instan ke pembeli, database utama antre belakangan secara asinkron agar transaksi kasir super kilat.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-aside">
+    <div class="info-box"><strong>Skenario Scan Barcode (Lazy Loading):</strong> Saat kasir men-scan barang, sistem mencari di memori cepat Redis. Jika pembeli pertama membeli Indomie (MISS), komputer mengambil ke server pusat (agak lambat). Tapi untuk pembeli berikutnya, data Indomie langsung muncul instan (HIT).</div>
+    <div class="card">
+      <h3>🔍 Alat Scan Kasir Simulator</h3>
+      <div class="input-row">
+        <select id="aside-key">
+          <option value="item_1001">item_1001 (Indomie Goreng)</option>
+          <option value="item_1002">item_1002 (Minyak Goreng 2L)</option>
+          <option value="item_1003">item_1003 (Susu UHT 1L)</option>
+        </select>
+        <input type="number" id="aside-ttl" value="40" placeholder="TTL (detik)" style="max-width:130px">
+        <button class="btn-primary" onclick="cacheAside()">⚡ Klik Sinar Scan Barcode</button>
+      </div>
+      <p style="font-size:12px; color:#64748b; margin-top:6px;">💡 Klik tombol 2x berturut-turut untuk menyaksikan perubahan dari MISS menjadi HIT secara real-time!</p>
+      <div class="result-box" id="res-aside"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-writethrough">
+    <div class="info-box"><strong>Skenario Datang Barang (Restock):</strong> Supervisor memasukkan pasokan barang yang baru tiba ke dalam program gudang. Menggunakan Write Through, stok di database fisik dan di monitor kasir terupdate serentak, menghindari ketidaksamaan informasi stok.</div>
+    <div class="card">
+      <h3>📦 Form Penerimaan Barang Masuk (Restock)</h3>
+      <div class="input-row">
+        <select id="wt-key">
+          <option value="item_1001">item_1001 (Indomie)</option>
+          <option value="item_1006">item_1006 (Item Baru: Beras Ramos 5kg)</option>
+        </select>
+      </div>
+      <div class="input-row">
+        <input type="text" id="wt-name" value="Beras Ramos Super 5kg">
+        <input type="number" id="wt-price" value="75000">
+        <input type="number" id="wt-stock" value="40" placeholder="Jumlah Stok">
+      </div>
+      <button class="btn-success" onclick="writeThrough()">💾 Simpan &amp; Sebar ke Semua Kasir</button>
+      <div class="result-box" id="res-wt"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-writeback">
+    <div class="info-box"><strong>Skenario Antrean Pembayaran Lebaran (High Traffic):</strong> Ratusan struk pembayaran tercetak setiap menitnya. Jika server harus menulis nota langsung ke harddisk server pusat detik itu juga, aplikasi kasir akan hang. Dengan Write Back, nota dilempar ke Redis dulu (kasir langsung melayani orang selanjutnya), lalu secara background disinkronkan ke DB Gudang beberapa detik kemudian.</div>
+    <div class="card">
+      <h3>🧾 Simulasi Cetak Struk Penjualan Kasir</h3>
+      <div class="input-row">
+        <input type="text" id="wb-key" value="nota_tx_999" placeholder="Nomor Nota">
+        <input type="text" id="wb-detail" value="Pembelian Indomie x5, Aqua x2 oleh Pelanggan Member">
+        <button class="btn-orange" onclick="writeBack()">🚀 Selesaikan Transaksi &amp; Cetak Nota</button>
+      </div>
+      <div class="result-box" id="res-wb"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-invalidation">
+    <div class="info-box"><strong>Skenario Perubahan Harga Promo Mendadak:</strong> Manajer mengubah harga Susu UHT menjadi diskon besar. Karena data susu lama masih tersimpan (stale) di komputer kasir, manajer mengirimkan instruksi "Cache Invalidation" untuk menghancurkan cache lama, mematikan potensi kerugian salah harga.</div>
+    <div class="card">
+      <h3>🏷️ Penghancuran Data Cache Usang</h3>
+      <div class="input-row">
+        <select id="inv-key">
+          <option value="item_1001">item_1001</option>
+          <option value="item_1002">item_1002</option>
+          <option value="item_1003">item_1003</option>
+        </select>
+        <button class="btn-danger" onclick="invalidate()">🗑️ Hapus Cache Barang Ini</button>
+      </div>
+      <div class="result-box" id="res-inv"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-benchmark">
+    <div class="card">
+      <h3>⚡ Pengujian Perbandingan Kecepatan Komputer Kasir</h3>
+      <p class="desc">Buktikan langsung perbedaan performa pembacaan data kasir saat mengakses Server Database Harddisk Pusat vs Memori RAM Redis Cache Kelompok 3.</p>
+      <div class="input-row">
+        <select id="bench-key">
+          <option value="item_1001">item_1001 (Indomie)</option>
+          <option value="item_1002">item_1002 (Minyak Goreng)</option>
+        </select>
+        <button class="btn-primary" onclick="runBenchmark()">⚡ Mulai Tes Kecepatan Api</button>
+      </div>
+      <div id="bench-result" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-monitor">
+    <div class="grid-2">
+      <div class="card">
+        <h3>📊 Isi Memori RAM Redis Kasir Saat Ini</h3>
+        <button class="btn-purple" onclick="refreshMonitor()">🔄 Ambil Snapshot Memori</button>
+        <div class="result-box show" id="res-monitor">Klik tombol di atas untuk memuat...</div>
+      </div>
+      <div class="card">
+        <h3>📋 Log Alur Masuk Keluar Sistem Caching</h3>
+        <button class="btn-primary" onclick="refreshLogs()">🔄 Muat Ulang Riwayat Log</button>
+        <div class="result-box show" id="res-logs">Klik tombol untuk membaca aktivitas kasir...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showTab(id) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('panel-' + id).classList.add('active');
+    if(event) event.target.classList.add('active');
+  }
+
+  function showResult(id, data, type = 'json') {
+    const el = document.getElementById(id); el.classList.add('show');
+    if (type === 'json') { el.innerHTML = '<pre>' + colorizeJSON(JSON.stringify(data, null, 2)) + '</pre>'; }
+    else { el.innerHTML = data; }
+  }
+
+  function colorizeJSON(json) {
+    return json.replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:').replace(/: "([^"]+)"/g, ': <span class="json-str">"$1"</span>').replace(/: (\d+)/g, ': <span class="json-num">$1</span>');
+  }
+
+  async function checkStatus() {
+    try {
+      const res = await fetch('/api/status'); const data = await res.json();
+      const dot = document.getElementById('redisDot'); const text = document.getElementById('redisText');
+      if (data.redis) { dot.className = 'status-dot dot-green'; text.textContent = 'Aktif & Online ✅'; }
+      else { dot.className = 'status-dot dot-red'; text.textContent = 'Offline ❌ (Gunakan docker-compose / jalankan redis-server)'; }
+      document.getElementById('logCount').textContent = `Total Aksi Log: ${data.logCount}`;
+    } catch {}
+  }
+
+  async function cacheAside() {
+    const key = document.getElementById('aside-key').value;
+    const ttl = document.getElementById('aside-ttl').value;
+    const res = await fetch(`/api/cache-aside/${key}?ttl=${ttl}`);
+    const data = await res.json(); showResult('res-aside', data); checkStatus();
+  }
+
+  async function writeThrough() {
+    const key = document.getElementById('wt-key').value;
+    const name = document.getElementById('wt-name').value;
+    const price = parseInt(document.getElementById('wt-price').value);
+    const stock = parseInt(document.getElementById('wt-stock').value);
+    const res = await fetch('/api/write-through', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, data: { barcode: key.split('_')[1], name, price, stock, category: "Manajemen Manual" }, ttl: 60 })
+    });
+    const data = await res.json(); showResult('res-wt', data);
+  }
+
+  async function writeBack() {
+    const key = document.getElementById('wb-key').value;
+    const detail = document.getElementById('wb-detail').value;
+    const res = await fetch('/api/write-back', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, data: { nota: key, rincian: detail, tanggal: new Date().toISOString() }, ttl: 60 })
+    });
+    const data = await res.json(); showResult('res-wb', data);
+  }
+
+  async function invalidate() {
+    const key = document.getElementById('inv-key').value;
+    const res = await fetch(`/api/invalidate/${key}`, { method: 'DELETE' });
+    const data = await res.json(); showResult('res-inv', data);
+  }
+
+  async function loadDatabase() {
+    const res = await fetch('/api/database'); const data = await res.json(); showResult('res-db', data);
+  }
+
+  async function refreshMonitor() {
+    const res = await fetch('/api/cache-keys'); const data = await res.json(); showResult('res-monitor', data);
+  }
+
+  async function runBenchmark() {
+    const key = document.getElementById('bench-key').value;
+    const el = document.getElementById('bench-result');
+    el.innerHTML = '<div style="color:#94a3b8; font-size:13px;">⏳ Melakukan Ping dan Scanning intensif...</div>';
+    const res = await fetch(`/api/benchmark/${key}`); const data = await res.json();
+    let html = `<div style="font-size:13px; color:#94a3b8; margin-bottom:12px;">ID Barang: <strong style="color:#34d399">${data.key}</strong></div>`;
+    data.rounds.forEach(r => {
+      html += `<div class="benchmark-row"><span style="color:#64748b">Pelanggan ${r.round}</span><span>🗄️ Gudang DB: <strong style="color:#f87171">${r.db_time}</strong></span><span>⚡ Redis RAM: <strong style="color:#4ade80">${r.cache_time}</strong></span><span class="speedup">→ ${r.speedup}</span><span class="badge ${r.cache_hit ? 'badge-hit' : 'badge-miss'}">${r.cache_hit ? 'RAM HIT' : 'DB MISS'}</span></div>`;
+    });
+    el.innerHTML = html;
+  }
+
+  async function refreshLogs() {
+    const res = await fetch('/api/logs'); const { logs } = await res.json();
+    const el = document.getElementById('res-logs'); el.classList.add('show');
+    if (logs.length === 0) { el.innerHTML = '<div style="color:#64748b; font-size:13px;">Belum ada aktivitas kasir terdeteksi.</div>'; return; }
+    const typeClass = { HIT: 'hit', MISS: 'miss', WRITE: 'write', INVALIDATE: 'invalidate' };
+    el.innerHTML = logs.map(l => `<div class="log-entry"><span class="log-time">${l.time}</span><span class="log-type ${typeClass[l.type] || ''}">${l.type}</span><span class="log-key">${l.key}</span><span class="log-msg">${l.message}</span>${l.duration ? `<span style="color:#94a3b8">${l.duration}ms</span>`:''}</div>`).join('');
+  }
+
+  checkStatus();
+  setInterval(checkStatus, 4000);
+</script>
+</body>
+</html>
